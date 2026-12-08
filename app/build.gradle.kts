@@ -93,6 +93,10 @@ val fetchCore by tasks.registering {
     val mihomoJniDir = layout.projectDirectory.dir("src/mihomo/jniLibs").asFile
     val assetsDir = layout.projectDirectory.dir("src/main/assets").asFile
     val cacheDir = rootProject.layout.projectDirectory.dir(".core-cache").asFile
+    // Входы обязательно: без них Gradle считает задачу выполненной и не кладёт в сборку
+    // ядро, собранное после прошлого запуска (так в 0.5.1 попал старый mihomo).
+    inputs.property("xrayVersion", xrayVersion)
+    inputs.files(File(cacheDir, "SHA256SUMS")).withPropertyName("mihomoSums")
     outputs.dir(jniDir)
     outputs.dir(mihomoJniDir)
     outputs.dir(assetsDir)
@@ -145,7 +149,8 @@ val fetchCore by tasks.registering {
                 return@forEach
             }
             target.parentFile.mkdirs()
-            if (!target.exists() || target.length() != src.length()) src.copyTo(target, overwrite = true)
+            // По содержимому, а не по размеру: у соседних версий размер может совпасть.
+            if (!target.exists() || sha256(target) != expected) src.copyTo(target, overwrite = true)
         }
         File(assetsDir, "xray/geosite-tags.txt").writeText(geoTags(File(assetsDir, "xray/geosite.dat")).joinToString("\n"))
         File(assetsDir, "xray/geoip-tags.txt").writeText(geoTags(File(assetsDir, "xray/geoip.dat")).joinToString("\n"))
